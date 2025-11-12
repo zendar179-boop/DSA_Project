@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bellman-Ford Visualizer</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Use Inter font */
+        body {
+            font-family: "Inter", sans-serif;
+        }
+        /* Ensure canvas is responsive and has a border */
+        canvas {
+            border: 2px solid #e2e8f0; /* gray-200 */
+            border-radius: 0.5rem; /* rounded-lg */
+            width: 100%;
+            height: 100%;
+            touch-action: none; /* Disable touch gestures like pinch-zoom */
+        }
+        /* Custom styles for message box */
+        #status-box {
+            height: 200px;
+            overflow-y: auto;
+            border: 1px solid #cbd5e1; /* gray-300 */
+            padding: 0.75rem; /* p-3 */
+            border-radius: 0.5rem; /* rounded-lg */
+            background-color: #f8fafc; /* gray-50 */
+            font-family: monospace;
+            font-size: 0.875rem; /* text-sm */
+            line-height: 1.25rem;
+        }
+        #status-box p {
+            margin-bottom: 0.5rem;
+            border-bottom: 1px dashed #e2e8f0; /* gray-200 */
+            padding-bottom: 0.5rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div class="container mx-auto p-4 max-w-7xl">
+        
+        <!-- Header -->
+        <header class="mb-6 p-4 bg-white rounded-lg shadow">
+            <h1 class="text-3xl font-bold text-blue-600">Bellman-Ford Algorithm Visualizer</h1>
+            <p class="text-gray-600 mt-1">An interactive tool to understand shortest paths and negative cycle detection.</p>
+        </header>
+
+        <!-- Main Content: Controls + Canvas -->
+        <div class="flex flex-col md:flex-row gap-6">
+
+            <!-- Left Panel: Controls -->
+            <div class="md:w-1/3 bg-white p-6 rounded-lg shadow space-y-4">
+                
+                <!-- Instructions -->
+                <div>
+                    <h2 class="text-xl font-semibold mb-2 text-gray-700">How to Use</h2>
+                    <ol class="list-decimal list-inside text-sm text-gray-600 space-y-1.5">
+                        <li><strong>Add Nodes:</strong> <strong>Left-click</strong> on empty canvas space to add a node (A, B, C...).</li>
+                        <li><strong>Add Edges:</strong>
+                            <ul class="list-disc list-inside ml-4">
+                                <li><strong>Left-click</strong> a node to select it as the starting point.</li>
+                                <li><strong>Left-click</strong> another node to create a directed edge.</li>
+                                <li>Click empty space to cancel selection.</li>
+                            </ul>
+                        </li>
+                        <li><strong>Enter Weight:</strong> A modal will ask for the edge weight (e.g., 5, -2).</li>
+                        <li><strong>Run:</strong> Enter the <strong>Start Node</strong> (e.g., 'A') and press "Run".</li>
+                        <li><strong>Show Path:</strong> After the run, enter an <strong>End Node</strong> and press "Show Path".</li>
+                    </ol>
+                </div>
+
+                <hr class="border-gray-200">
+
+                <!-- Algorithm Controls -->
+                <div>
+                    <h2 class="text-xl font-semibold mb-3 text-gray-700">Controls</h2>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label for="startNode" class="block text-sm font-medium text-gray-700">Start Node</label>
+                            <input type="text" id="startNode" value="A" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm uppercase" maxlength="1">
+                        </div>
+                        <div>
+                            <label for="endNode" class="block text-sm font-medium text-gray-700">End Node</label>
+                            <input type="text" id="endNode" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm uppercase" maxlength="1">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 mt-4">
+                        <button id="runButton" class="w-full bg-green-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-green-600 transition duration-150 shadow">Run</button>
+                        <button id="showPathButton" class="w-full bg-blue-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-blue-600 transition duration-150 shadow">Show Path</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 mt-2">
+                        <button id="resetButton" class="w-full bg-yellow-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-yellow-600 transition duration-150 shadow">Reset Sim</button>
+                        <button id="clearButton" class="w-full bg-red-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-red-600 transition duration-150 shadow">Clear All</button>
+                    </div>
+                </div>
+
+                <hr class="border-gray-200">
+
+                <!-- Status Box -->
+                <div>
+                    <h2 class="text-xl font-semibold mb-2 text-gray-700">Simulation Log</h2>
+                    <div id="status-box">
+                        <p>Welcome! Create your graph and press "Run".</p>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Right Panel: Canvas -->
+            <div class="md:w-2/3">
+                <div class="bg-white rounded-lg shadow p-2" style="height: 600px;">
+                    <canvas id="graphCanvas"></canvas>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- MODIFICATION: Weight Input Modal -->
+    <div id="weightModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-lg shadow-xl p-6 w-full max-w-sm">
+            <h3 class="text-lg font-medium mb-4" id="modalTitle">Enter Edge Weight</h3>
+            <p class="text-sm text-gray-600 mb-2" id="modalSubtitle">A &rarr; B</p>
+            <div>
+                <label for="weightInput" class="block text-sm font-medium text-gray-700">Weight</label>
+                <input type="number" id="weightInput" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" value="1">
+            </div>
+            <div class="mt-6 flex justify-end gap-3">
+                <button id="modalCancel" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300 transition">Cancel</button>
+                <button id="modalConfirm" class="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const canvas = document.getElementById('graphCanvas');
+            const ctx = canvas.getContext('2d');
+            const runButton = document.getElementById('runButton');
+            const showPathButton = document.getElementById('showPathButton');
+            const resetButton = document.getElementById('resetButton');
+            const clearButton = document.getElementById('clearButton');
+            const startNodeInput = document.getElementById('startNode');
+            const endNodeInput = document.getElementById('endNode');
+            const statusBox = document.getElementById('status-box');
+
+            // MODIFICATION: Get modal elements
+            const weightModal = document.getElementById('weightModal');
+            const modalSubtitle = document.getElementById('modalSubtitle');
+            const weightInput = document.getElementById('weightInput');
+            const modalCancel = document.getElementById('modalCancel');
+            const modalConfirm = document.getElementById('modalConfirm');
+
+            let nodes = [];
+            let edges = [];
+            let nodeCounter = 0;
+            let edgeStartNode = null;
+            let distances = {};
+            let parents = {};
+            let isRunning = false;
+            let highlightedEdge = null;
+            let highlightedPath = [];
+            
+            // MODIFICATION: To store edge info while modal is open
+            let tempEdge = { from: null, to: null };
+
+            // --- Canvas and State Setup ---
+
+            function resizeCanvas() {
+                const container = canvas.parentElement;
+                canvas.width = container.clientWidth;
+                canvas.height = container.clientHeight;
+                draw();
+            }
+
+            function sleep(ms) {
+                return new Promise(resolve => setTimeout(resolve, ms));
+            }
+
+            function logStatus(message, isError = false, isSuccess = false) {
+                const p = document.createElement('p');
+                p.textContent = message;
+                if (isError) {
+                    p.className = 'text-red-600 font-semibold';
+                } else if (isSuccess) {
+                    p.className = 'text-green-600 font-semibold';
+                }
+                statusBox.appendChild(p);
+                statusBox.scrollTop = statusBox.scrollHeight;
+            }
+
+            // --- Drawing Functions ---
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                edges.forEach((edge, index) => {
+                    const start = nodes.find(n => n.id === edge.from);
+                    const end = nodes.find(n => n.id === edge.to);
+                    if (!start || !end) return;
+
+                    ctx.lineWidth = 2;
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.fillStyle = '#334155';
+                    
+                    if (highlightedEdge === index) {
+                        ctx.strokeStyle = '#facc15';
+                        ctx.lineWidth = 4;
+                    }
+                    
+                    if (highlightedPath.includes(index)) {
+                        ctx.strokeStyle = '#22c55e';
+                        ctx.lineWidth = 4;
+                    }
+
+                    drawArrow(ctx, start.x, start.y, end.x, end.y);
+
+                    ctx.font = '14px Inter';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    const midX = (start.x + end.x) / 2;
+                    const midY = (start.y + end.y) / 2;
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.fillRect(midX - 12, midY - 10, 24, 20);
+                    ctx.fillStyle = '#334155';
+                    ctx.fillText(edge.weight, midX, midY);
+                });
+
+                nodes.forEach(node => {
+                    ctx.beginPath();
+                    ctx.arc(node.x, node.y, 20, 0, 2 * Math.PI);
+                    
+                    ctx.fillStyle = '#3b82f6';
+                    
+                    if (node.id === startNodeInput.value.toUpperCase()) {
+                        ctx.fillStyle = '#22c55e';
+                    }
+                    if (node.id === endNodeInput.value.toUpperCase()) {
+                        ctx.fillStyle = '#ef4444';
+                    }
+                    if (edgeStartNode === node) {
+                        ctx.fillStyle = '#f97316';
+                    }
+                    
+                    ctx.fill();
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+
+                    ctx.fillStyle = 'white';
+                    ctx.font = 'bold 16px Inter';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(node.id, node.x, node.y);
+
+                    if (distances[node.id] !== undefined) {
+                        ctx.fillStyle = 'black';
+                        ctx.font = '16px Inter';
+                        let distText = distances[node.id];
+                        if (distText === Infinity) distText = '∞';
+                        ctx.fillText(distText, node.x, node.y - 30);
+                    }
+                });
+            }
+
+            function drawArrow(ctx, fromX, fromY, toX, toY) {
+                const headLength = 10;
+                const dx = toX - fromX;
+                const dy = toY - fromY;
+                const angle = Math.atan2(dy, dx);
+                
+                const toRad = 20;
+                const toXAdjusted = toX - toRad * Math.cos(angle);
+                const toYAdjusted = toY - toRad * Math.sin(angle);
+                
+                const fromRad = 20;
+                const fromXAdjusted = fromX + fromRad * Math.cos(angle);
+                const fromYAdjusted = fromY + fromRad * Math.sin(angle);
+
+                ctx.beginPath();
+                ctx.moveTo(fromXAdjusted, fromYAdjusted);
+                ctx.lineTo(toXAdjusted, toYAdjusted);
+                
+                ctx.lineTo(toXAdjusted - headLength * Math.cos(angle - Math.PI / 6), toYAdjusted - headLength * Math.sin(angle - Math.PI / 6));
+                ctx.moveTo(toXAdjusted, toYAdjusted);
+                ctx.lineTo(toXAdjusted - headLength * Math.cos(angle + Math.PI / 6), toYAdjusted - headLength * Math.sin(angle + Math.PI / 6));
+                
+                ctx.stroke();
+            }
+            
+            // --- MODIFICATION: Modal Functions ---
+
+            function showWeightModal(fromNode, toNode) {
+                tempEdge = { from: fromNode, to: toNode };
+                modalSubtitle.textContent = `${fromNode.id} → ${toNode.id}`;
+                weightInput.value = "1"; // Default to 1
+                weightModal.classList.remove('hidden');
+                weightInput.focus();
+                weightInput.select();
+            }
+
+            function hideWeightModal() {
+                weightModal.classList.add('hidden');
+                tempEdge = { from: null, to: null };
+                edgeStartNode = null; // Reset selection *after* modal is hidden
+                draw(); // Redraw to remove selection highlight
+            }
+
+            function handleWeightConfirm() {
+                const weightStr = weightInput.value;
+                const weight = parseInt(weightStr);
+
+                if (!isNaN(weight)) {
+                    edges.push({ from: tempEdge.from.id, to: tempEdge.to.id, weight: weight });
+                    logStatus(`Created edge ${tempEdge.from.id} → ${tempEdge.to.id} with weight ${weight}.`);
+                } else {
+                    logStatus('Invalid weight. Edge not created.', true);
+                }
+                hideWeightModal();
+            }
+
+
+            // --- Event Handlers ---
+
+            function getNodeAt(x, y) {
+                return nodes.find(node => {
+                    const dx = node.x - x;
+                    const dy = node.y - y;
+                    return Math.sqrt(dx * dx + dy * dy) < 20; // 20 is node radius
+                });
+            }
+
+            // MODIFICATION: Updated click handler to use modal
+            canvas.addEventListener('click', (e) => {
+                if (isRunning) return;
+                
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = canvas.width / rect.width;
+                const scaleY = canvas.height / rect.height;
+                const x = (e.clientX - rect.left) * scaleX;
+                const y = (e.clientY - rect.top) * scaleY;
+
+                const clickedNode = getNodeAt(x, y);
+
+                if (edgeStartNode) {
+                    // We are in 'drawing edge' mode
+                    if (clickedNode) {
+                        if (clickedNode === edgeStartNode) {
+                            // Clicked the same node, cancel edge
+                            edgeStartNode = null;
+                            logStatus('Cancelled edge selection.');
+                            draw(); // Redraw to clear selection
+                        } else {
+                            // Clicked a different node, show modal to create edge
+                            showWeightModal(edgeStartNode, clickedNode);
+                            // Don't draw() here, modal handles it
+                        }
+                    } else {
+                        // Clicked on empty space, cancel edge
+                        edgeStartNode = null;
+                        logStatus('Cancelled edge selection.');
+                        draw(); // Redraw to clear selection
+                    }
+                } else {
+                    // We are in 'normal' mode
+                    if (clickedNode) {
+                        // Clicked a node, start drawing an edge
+                        edgeStartNode = clickedNode;
+                        logStatus(`Selected node ${clickedNode.id} as edge start.`);
+                        draw(); // Redraw to show selection
+                    } else {
+                        // Clicked on empty space, create a new node
+                        const nodeId = String.fromCharCode(65 + nodeCounter++); // A, B, C...
+                        nodes.push({ id: nodeId, x, y });
+                        draw(); // Redraw to show new node
+                    }
+                }
+            });
+
+            canvas.addEventListener('contextmenu', (e) => {
+                e.preventDefault(); 
+            });
+
+
+            // --- Algorithm Logic ---
+
+            function initializeSimulation() {
+                distances = {};
+                parents = {};
+                highlightedEdge = null;
+                highlightedPath = [];
+                
+                const startNode = startNodeInput.value.toUpperCase();
+                
+                if (nodes.length === 0) {
+                     logStatus('Canvas is empty. Add nodes and edges first.', true);
+                     return false;
+                }
+                
+                if (!nodes.find(n => n.id === startNode)) {
+                    logStatus(`Start node "${startNode}" not found in graph.`, true);
+                    return false;
+                }
+
+                nodes.forEach(node => {
+                    distances[node.id] = Infinity;
+                    parents[node.id] = null;
+                });
+
+                distances[startNode] = 0;
+                logStatus(`Initialization: Start node ${startNode} distance = 0. All others = ∞.`);
+                draw();
+                return true;
+            }
+
+            async function runBellmanFord() {
+                if (isRunning) return;
+                isRunning = true;
+                runButton.disabled = true;
+                clearButton.disabled = true;
+                statusBox.innerHTML = ''; 
+                
+                if (!initializeSimulation()) {
+                    isRunning = false;
+                    runButton.disabled = false;
+                    clearButton.disabled = false;
+                    return;
+                }
+                
+                await sleep(1000);
+
+                const numVertices = nodes.length;
+                const numEdges = edges.length;
+
+                for (let i = 1; i < numVertices; i++) {
+                    logStatus(`--- Iteration ${i} / ${numVertices - 1} ---`);
+                    let relaxed = false;
+                    for (let j = 0; j < numEdges; j++) {
+                        const edge = edges[j];
+                        highlightedEdge = j;
+                        draw();
+                        await sleep(500);
+
+                        const { from, to, weight } = edge;
+                        if (distances[from] !== Infinity && distances[from] + weight < distances[to]) {
+                            distances[to] = distances[from] + weight;
+                            parents[to] = from;
+                            relaxed = true;
+                            logStatus(`Relaxed ${from}→${to}. New dist(${to}) = ${distances[to]}`);
+                            draw();
+                            await sleep(500);
+                        }
+                    }
+                    if (!relaxed) {
+                         logStatus(`No relaxations in iteration ${i}. Stopping early.`);
+                         break;
+                    }
+                }
+
+                logStatus('--- Checking for Negative Cycles ---');
+                highlightedEdge = null;
+                draw();
+                await sleep(500);
+
+                for (let j = 0; j < numEdges; j++) {
+                    const { from, to, weight } = edges[j]; 
+                    highlightedEdge = j;
+                    draw();
+                    await sleep(200);
+
+                    if (distances[from] !== Infinity && distances[from] + weight < distances[to]) {
+                        logStatus(`NEGATIVE CYCLE DETECTED at edge ${from}→${to}!`, true);
+                        logStatus('Algorithm halted. Shortest paths are not reliable.', true);
+                        isRunning = false;
+                        runButton.disabled = false;
+                        clearButton.disabled = false;
+                        highlightedEdge = null;
+                        draw();
+                        return;
+                    }
+                }
+
+                logStatus('Algorithm Complete. No negative cycles found.', false, true);
+                highlightedEdge = null;
+                draw();
+                isRunning = false;
+                runButton.disabled = false;
+                clearButton.disabled = false;
+            }
+
+            function showShortestPath() {
+                if (isRunning) {
+                    logStatus('Please wait for the algorithm to finish.', true);
+                    return;
+                }
+                
+                const startNode = startNodeInput.value.toUpperCase();
+                const endNode = endNodeInput.value.toUpperCase();
+
+                if (!nodes.find(n => n.id === endNode)) {
+                    logStatus(`End node "${endNode}" not found in graph.`, true);
+                    return;
+                }
+                
+                if (distances[endNode] === Infinity) {
+                    logStatus(`No path found from ${startNode} to ${endNode}.`, true);
+                    return;
+                }
+
+                highlightedPath = [];
+                let path = [];
+                let currentNode = endNode;
+
+                while (currentNode !== null && currentNode !== startNode) {
+                    path.unshift(currentNode);
+                    const parent = parents[currentNode];
+                    if (parent) {
+                        const edgeIndex = edges.findIndex(e => e.from === parent && e.to === currentNode);
+                        if (edgeIndex !== -1) {
+                            highlightedPath.push(edgeIndex);
+                        }
+                    }
+                    currentNode = parent;
+                }
+                
+                if (currentNode === startNode) {
+                    path.unshift(startNode);
+                    logStatus(`Shortest path: ${path.join(' → ')}`, false, true);
+                    logStatus(`Total cost: ${distances[endNode]}`, false, true);
+                } else if (startNode === endNode) {
+                    logStatus(`Path to self: ${startNode}`, false, true);
+                    logStatus(`Total cost: 0`, false, true);
+                } else {
+                    logStatus(`Error: Path reconstruction failed.`, true);
+                }
+                
+                draw();
+            }
+
+            // --- Control Button Event Listeners ---
+
+            runButton.addEventListener('click', runBellmanFord);
+            showPathButton.addEventListener('click', showShortestPath);
+
+            resetButton.addEventListener('click', () => {
+                if (isRunning) return;
+                statusBox.innerHTML = '';
+                logStatus('Simulation reset. Graph is preserved.');
+                initializeSimulation();
+                draw();
+            });
+
+            clearButton.addEventListener('click', () => {
+                if (isRunning) return;
+                nodes = [];
+                edges = [];
+                nodeCounter = 0;
+                edgeStartNode = null;
+                distances = {};
+                parents = {};
+                highlightedEdge = null;
+                highlightedPath = [];
+                statusBox.innerHTML = '';
+                logStatus('Canvas cleared. Ready to start new graph.');
+                draw();
+            });
+
+            // MODIFICATION: Add modal button listeners
+            modalConfirm.addEventListener('click', handleWeightConfirm);
+            modalCancel.addEventListener('click', hideWeightModal);
+            weightInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    handleWeightConfirm();
+                } else if (e.key === 'Escape') {
+                    hideWeightModal();
+                }
+            });
+
+
+            // Initial setup
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+        });
+    </script>
+
+</body>
+</html>
